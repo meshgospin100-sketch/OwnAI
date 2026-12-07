@@ -26,3 +26,13 @@ checkpoints/*
 *.pth
 *.ckpt
 .DS_Store
+
+# Android / Gradle
+.gradle/
+**/build/
+local.properties
+*.iml
+.idea/
+captures/
+.externalNativeBuild/
+.cxx/
