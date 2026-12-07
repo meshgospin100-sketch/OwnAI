@@ -8,7 +8,6 @@ version = "0.1.0"
 description = "A reproducible, from-scratch language model learning project"
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "Proprietary project code; see repository notes before reuse" }
 authors = [{ name = "OwnAI contributors" }]
 dependencies = []
 
