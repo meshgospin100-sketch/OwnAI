@@ -67,4 +67,4 @@ It reports Python/platform information, available memory when readable, and whet
 
 ## Ownership and licensing
 
-You own the original code and weights you create, subject to applicable law and the licenses/rights of dependencies, datasets, and any third-party components. This repository does not grant rights to third-party training material. Keep dataset provenance and dependency licenses documented.
+You control the original code and weights you create, subject to applicable law and the licenses/rights of dependencies, datasets, and third-party components. This repository does not grant rights to third-party training material. Keep dataset provenance and dependency licenses documented. No project-wide code license has been selected yet; public visibility alone should not be treated as permission to reuse or redistribute the code. We will add a license only after its terms are deliberately chosen.
