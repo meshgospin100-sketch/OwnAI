@@ -7,6 +7,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -123,6 +124,7 @@ public final class MainActivity extends Activity {
         trainingHint.setPadding(0, 0, 0, dp(8));
         page.addView(trainingHint);
         trainingText = edit(STARTER_TEXT, 210);
+        trainingText.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         trainingText.setGravity(Gravity.TOP | Gravity.START);
         page.addView(trainingText, matchWrap());
 
@@ -141,6 +143,7 @@ public final class MainActivity extends Activity {
 
         addSection(page, "02  /  GENERATE TEXT");
         promptText = edit("OwnAI learns", 54);
+        promptText.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         promptText.setSingleLine(true);
         page.addView(promptText, matchWrap());
 
