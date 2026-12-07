@@ -57,7 +57,7 @@ public final class MainActivity extends Activity {
             "Learning requires examples, practice, feedback, and careful testing. " +
             "OwnAI should explain what it has learned and should never pretend that an untrained model is intelligent. " +
             "The goal is to build every part, understand every part, and measure what works. " +
-            "ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789 .,!?;:'\\"()-\\n";
+            "ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789 .,!?;:'\"()-\n";
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
