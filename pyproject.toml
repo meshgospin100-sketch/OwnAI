@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ownai"
+version = "0.1.0"
+description = "A reproducible, from-scratch language model learning project"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Proprietary project code; see repository notes before reuse" }
+authors = [{ name = "OwnAI contributors" }]
+dependencies = []
+
+[project.optional-dependencies]
+ml = [
+  "torch>=2.3",
+  "numpy>=1.26",
+  "tqdm>=4.66",
+  "PyYAML>=6.0",
+]
+dev = [
+  "pytest>=8.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["ownai*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
