@@ -1,0 +1,2 @@
+# OwnAI
+Personal ai
