@@ -11,7 +11,7 @@ import static org.junit.Assert.*;
 public class RnnLanguageModelTest {
     @Test
     public void trainsAndGeneratesWithoutExternalWeights() {
-        String data = "abababababababababababababababababababababababab";
+        String data = "abababababababababababababababababababababababab".repeat(3);
         RnnLanguageModel model = RnnLanguageModel.trainFromScratch(
                 data, 5, 12, 1234L, null);
         assertEquals(2, model.getVocabularySize());
@@ -24,7 +24,7 @@ public class RnnLanguageModelTest {
     @Test
     public void modelWeightsCanBeSavedAndLoaded() throws Exception {
         RnnLanguageModel original = RnnLanguageModel.trainFromScratch(
-                "hello ownai hello ownai hello ownai ", 3, 12, 99L, null);
+                "hello ownai hello ownai hello ownai ".repeat(4), 3, 12, 99L, null);
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (DataOutputStream out = new DataOutputStream(bytes)) {
             original.writeTo(out);
@@ -49,7 +49,7 @@ public class RnnLanguageModelTest {
     @Test(expected = IllegalArgumentException.class)
     public void rejectsPromptOutsideTrainingVocabulary() {
         RnnLanguageModel model = RnnLanguageModel.trainFromScratch(
-                "aaaaaaaaabbbbbbbbbbaaaaaaaaaabbbbbbbbbb", 2, 12, 1L, null);
+                "aaaaaaaaabbbbbbbbbbaaaaaaaaaabbbbbbbbbb".repeat(3), 2, 12, 1L, null);
         model.generate("z", 5, 0.8f, 2);
     }
 }
