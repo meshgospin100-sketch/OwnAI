@@ -372,7 +372,7 @@ public final class RnnLanguageModel {
         out.writeInt(hiddenSize);
         out.writeInt(vocabulary.length);
         for (int cp : vocabulary) out.writeInt(cp);
-        writeArray(out, wxh); writeArray(out, whh); writeArray(out);
+        writeArray(out, wxh); writeArray(out, whh); writeArray(out, why);
         writeArray(out, bh); writeArray(out, by);
     }
 
