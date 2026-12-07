@@ -1,49 +1,40 @@
 # OwnAI technical roadmap
 
-## Stage 1 — Repository and environment
+## Stage 1 — Offline Android RNN (implemented; requires CI build verification)
 
-- Establish the Python package and continuous-integration test.
-- Record Python, operating-system, architecture, memory, and PyTorch availability.
-- Avoid installing unsupported binary wheels or modifying the user's device.
-- Exit criterion: project tests pass and the environment report is understood.
+- Android Java app with no network permission.
+- Character-level tokenizer over Unicode code points.
+- Randomly initialized recurrent neural network.
+- Next-character language-model objective.
+- Manual backpropagation through time, global gradient clipping, and Adam.
+- Temperature/top-k generation.
+- Save/load model weights in app-private storage.
+- JVM tests for train/generate and serialization.
 
 ## Stage 2 — Data pipeline
 
-- Define a simple documented UTF-8 text format.
-- Validate empty files, malformed input, duplicate documents, and train/validation separation.
-- Keep source provenance and licensing notes.
-- Ensure validation text is never accidentally included in the training split.
+- Import UTF-8 text files with clear source provenance.
+- Validate empty files, malformed input, duplicates, and train/validation separation.
+- Keep source/license metadata with each corpus.
+- Do not add private, sensitive, or identifying information.
+- Enforce corpus size and vocabulary limits before allocating model arrays.
 
-## Stage 3 — Tokenizer
+## Stage 3 — Evaluation
 
-- Start with a deterministic tokenizer suitable for a small training corpus.
-- Test encode/decode round trips, unknown text behavior, and vocabulary serialization.
-- Measure token counts and unknown-token rate before model training.
+- Add a held-out validation split that is never trained on.
+- Report validation loss/perplexity only where the metric is meaningful.
+- Track training loss, validation loss, runtime, and memory use.
+- Add repeatable seed-controlled experiments.
+- Include output samples as examples, not proof of intelligence.
 
-## Stage 4 — Model
+## Stage 4 — Model improvements
 
-- Implement a decoder-only Transformer with causal attention.
-- Test tensor shapes, sequence-length limits, and that future tokens cannot affect earlier-token predictions.
-- Count parameters and estimate memory before selecting a model size.
+- Compare character-level and subword tokenization.
+- Add checkpoint resume including optimizer state.
+- Add configurable hidden size, epochs, learning rate, and training progress plots.
+- Profile on representative Android devices before increasing model size.
+- Consider a small decoder-only Transformer only after resource and evaluation work.
 
-## Stage 5 — Training
+## Compute and capability limits
 
-- Use next-token prediction, train/validation loss, gradient clipping, fixed seeds, and periodic checkpoints.
-- Save optimizer state and configuration so training can resume.
-- Detect non-finite loss and stop safely.
-
-## Stage 6 — Inference
-
-- Load only compatible checkpoints.
-- Add temperature, top-k, and nucleus sampling with input validation.
-- Clearly identify random/untrained checkpoints and refuse to describe them as a trained assistant.
-
-## Stage 7 — Evaluation
-
-- Report held-out loss/perplexity where meaningful, sample generations, throughput, memory use, and known failure modes.
-- Compare experiments using the same validation data.
-- Do not use a subjective sample as proof of general intelligence.
-
-## Compute strategy
-
-Development begins with tiny CPU experiments. If the available Android runtime cannot import PyTorch reliably, keep source development on the phone but run the training code in a supported Linux environment when one is available. Never claim phone training succeeded unless it has actually run and been measured.
+The first model is deliberately small and trained from random initialization. It is educational and can learn local character patterns from a supplied corpus; it is not a knowledge-rich assistant. Do not claim the model has learned facts unless those facts appear in training data and are verified independently. A larger model needs substantially more permitted training text and compute.
