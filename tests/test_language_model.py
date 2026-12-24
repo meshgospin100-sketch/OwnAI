@@ -63,3 +63,24 @@ def test_context_is_truncated_to_configured_window():
 def test_context_window_must_be_positive():
     with pytest.raises(ValueError, match="context_window"):
         TinyLanguageModel(vocab_size=8, context_window=0)
+
+
+def test_model_has_one_position_vector_per_context_slot():
+    model = TinyLanguageModel(vocab_size=8, embedding_dim=5, context_window=3, seed=9)
+    assert len(model.position_embeddings) == 3
+    assert all(len(vector) == 5 for vector in model.position_embeddings)
+
+
+def test_position_embeddings_affect_predictions():
+    model = TinyLanguageModel(vocab_size=8, embedding_dim=4, context_window=2, seed=9)
+    before = model.predict_next([1, 2])
+    model.position_embeddings[0][0] += 1.0
+    after = model.predict_next([1, 2])
+    assert before != after
+
+
+def test_training_updates_position_embeddings():
+    model = TinyLanguageModel(vocab_size=5, embedding_dim=4, context_window=2, seed=9)
+    before = [vector[:] for vector in model.position_embeddings]
+    model.train([1, 2, 3, 4, 1, 2], epochs=2, learning_rate=0.05)
+    assert model.position_embeddings != before
