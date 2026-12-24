@@ -253,9 +253,9 @@ def main(argv: list[str] | None = None) -> int:
 
     explicit_files = [Path(value) for value in args.text_file]
     data_directories = [Path(value) for value in args.data_dir]
-    if not explicit_files:
+    if not explicit_files and not data_directories:
+        # The no-argument run uses the starter corpus plus any local corpus files.
         explicit_files = [DEFAULT_TEXT]
-    if not data_directories:
         data_directories = [DEFAULT_CORPUS_DIR]
     try:
         corpus_files = discover_text_files(explicit_files, data_directories)
