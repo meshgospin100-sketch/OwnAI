@@ -1,4 +1,4 @@
-name: OwnAI checks
+name: OwnAI Python checks
 
 on:
   push:
