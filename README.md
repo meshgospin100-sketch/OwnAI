@@ -20,7 +20,7 @@ The former Android/Java/Gradle application has been removed from the active sour
 2. A standard-library character-level bigram language model with a learned character embedding table and manual SGD gradients.
 3. A standard-library tokenizer module containing both a character tokenizer and a corpus-trained Unicode-character BPE tokenizer. The BPE tokenizer learns merge rules, encodes text into token IDs, decodes IDs, and saves/loads its vocabulary and merge rules.
 
-The language model can now train on token IDs from either the character tokenizer or the BPE tokenizer. Its demo uses BPE IDs. The model remains a bigram baseline: it predicts the next token from only the current token and is not yet a context-aware conversational assistant.
+The language model can train on token IDs from either tokenizer. Its demo uses BPE IDs. It now has a configurable fixed context window: token embeddings for several previous tokens are concatenated and used to predict the next token with manual backpropagation and SGD. This is a small feed-forward context model, not yet a Transformer or conversational assistant.
 
 ## Start here
 
