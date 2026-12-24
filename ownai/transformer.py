@@ -662,33 +662,128 @@ class TransformerLanguageModel:
             count += len(inputs)
         return weighted_loss / count
 
+    def train_batch(
+        self,
+        batch_inputs: Sequence[Sequence[int]],
+        batch_targets: Sequence[Sequence[int]],
+        optimizer=None,
+        learning_rate: float = 0.001,
+        max_grad_norm: float = 1.0,
+    ) -> dict[str, float]:
+        """Accumulate gradients for several sequences, then update once."""
+        from ownai.optim import AdamW
+
+        if not batch_inputs or len(batch_inputs) != len(batch_targets):
+            raise ValueError("A batch needs matching, non-empty input and target sequences.")
+        checked_inputs = [self._validate_ids(values) for values in batch_inputs]
+        checked_targets = [list(values) for values in batch_targets]
+        total_tokens = sum(len(values) for values in checked_inputs)
+        if any(len(inputs) != len(targets) for inputs, targets in zip(checked_inputs, checked_targets)):
+            raise ValueError("Every target sequence must match its input sequence length.")
+        if any(
+            isinstance(value, bool) or not isinstance(value, int)
+            or not 0 <= value < self.vocab_size
+            for targets in checked_targets for value in targets
+        ):
+            raise ValueError("Target token ID is outside the model vocabulary.")
+        if optimizer is None:
+            optimizer = AdamW()
+
+        self.zero_grad()
+        total_loss = 0.0
+        for ids, targets in zip(checked_inputs, checked_targets):
+            logits = self.forward(ids)
+            probabilities = [_softmax(row) for row in logits]
+            sequence_length = len(ids)
+            logit_gradient = _zeros(sequence_length, self.vocab_size)
+            for position, target_id in enumerate(targets):
+                probability = max(1e-12, probabilities[position][target_id])
+                total_loss -= math.log(probability)
+                for token_id, value in enumerate(probabilities[position]):
+                    logit_gradient[position][token_id] = value / total_tokens
+                logit_gradient[position][target_id] -= 1.0 / total_tokens
+
+            hidden_gradient = self.language_model_head.backward(logit_gradient)
+            hidden_gradient = self.final_norm.backward(hidden_gradient)
+            for block in reversed(self.blocks):
+                hidden_gradient = block.backward(hidden_gradient)
+            if self._last_input_ids is None:
+                raise RuntimeError("Model input cache was lost during backpropagation.")
+            for position, token_id in enumerate(self._last_input_ids):
+                for dimension in range(self.embedding_dim):
+                    gradient = hidden_gradient[position][dimension]
+                    self.grad_token_embeddings[token_id][dimension] += gradient
+                    self.grad_position_embeddings[position][dimension] += gradient
+
+        grad_norm = optimizer.step(
+            self._parameter_pairs(),
+            learning_rate=learning_rate,
+            max_grad_norm=max_grad_norm,
+        )
+        return {"loss": total_loss / total_tokens, "grad_norm": grad_norm}
+
     def fit(
         self,
         token_ids: Sequence[int],
         epochs: int = 10,
-        learning_rate: float = 0.01,
+        learning_rate: float = 0.001,
         validation_ids: Sequence[int] | None = None,
         seed: int = 202,
         checkpoint_path: str | Path | None = None,
+        batch_size: int = 4,
+        optimizer=None,
+        start_epoch: int = 0,
+        max_grad_norm: float = 1.0,
+        checkpoint_metadata: dict | None = None,
     ) -> list[dict[str, float]]:
-        if epochs < 1:
-            raise ValueError("epochs must be positive.")
+        """Train with shuffled mini-batches and AdamW; resume by passing optimizer/start_epoch."""
+        from ownai.optim import AdamW
+
+        if epochs < 1 or batch_size < 1:
+            raise ValueError("epochs and batch_size must be positive.")
+        if start_epoch < 0:
+            raise ValueError("start_epoch cannot be negative.")
+        if optimizer is None:
+            optimizer = AdamW()
         chunks = self._chunks(token_ids, self.block_size)
-        rng = random.Random(seed)
         history: list[dict[str, float]] = []
-        for epoch in range(epochs):
+        for local_epoch in range(epochs):
+            absolute_epoch = start_epoch + local_epoch
             order = list(range(len(chunks)))
-            rng.shuffle(order)
-            for index in order:
-                inputs, targets = chunks[index]
-                self.train_step(inputs, targets, learning_rate=learning_rate)
+            random.Random(seed + absolute_epoch).shuffle(order)
+            grad_norm_total = 0.0
+            batch_count = 0
+            for batch_start in range(0, len(order), batch_size):
+                selected = [chunks[index] for index in order[batch_start:batch_start + batch_size]]
+                metrics = self.train_batch(
+                    [sample[0] for sample in selected],
+                    [sample[1] for sample in selected],
+                    optimizer=optimizer,
+                    learning_rate=learning_rate,
+                    max_grad_norm=max_grad_norm,
+                )
+                grad_norm_total += metrics["grad_norm"]
+                batch_count += 1
+
             train_loss = self.evaluate(token_ids)
-            metrics = {"epoch": float(epoch + 1), "train_loss": train_loss}
+            row = {
+                "epoch": float(absolute_epoch + 1),
+                "train_loss": train_loss,
+                "mean_grad_norm": grad_norm_total / max(1, batch_count),
+                "batches": float(batch_count),
+            }
             if validation_ids is not None and len(validation_ids) >= 2:
-                metrics["validation_loss"] = self.evaluate(validation_ids)
-            history.append(metrics)
+                row["validation_loss"] = self.evaluate(validation_ids)
+            history.append(row)
             if checkpoint_path is not None:
-                self.save(checkpoint_path)
+                metadata = dict(checkpoint_metadata or {})
+                metadata["completed_epochs"] = absolute_epoch + 1
+                metadata["shuffle_seed"] = seed
+                self.save(
+                    checkpoint_path,
+                    optimizer=optimizer,
+                    training_state=metadata,
+                )
         return history
 
     def generate_ids(
@@ -761,7 +856,7 @@ class TransformerLanguageModel:
 
     def load_state_dict(self, state: object) -> None:
         if not isinstance(state, dict) or state.get("format_version") != self.FORMAT_VERSION:
-            raise ValueError("Unsupported or invalid Transformer checkpoint format.")
+            raise ValueError("Unsupported or invalid Transformer model state.")
         expected_config = self.state_dict()["config"]
         if state.get("config") != expected_config:
             raise ValueError("Checkpoint model configuration does not match this model.")
@@ -777,22 +872,49 @@ class TransformerLanguageModel:
             state.get("language_model_head"), "language_model_head"
         )
 
-    def save(self, path: str | Path) -> None:
+    def save(
+        self,
+        path: str | Path,
+        optimizer=None,
+        training_state: dict | None = None,
+    ) -> None:
+        """Atomically save model weights plus optional optimizer/resume metadata."""
         destination = Path(path)
         destination.parent.mkdir(parents=True, exist_ok=True)
+        payload = {
+            "checkpoint_version": 2,
+            "model": self.state_dict(),
+            "optimizer": optimizer.state_dict() if optimizer is not None else None,
+            "training": training_state or {},
+        }
         temporary = destination.with_suffix(destination.suffix + ".tmp")
         temporary.write_text(
-            json.dumps(self.state_dict(), ensure_ascii=False, separators=(",", ":")) + "\n",
+            json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n",
             encoding="utf-8",
         )
         temporary.replace(destination)
 
     @classmethod
-    def load(cls, path: str | Path, seed: int = 101) -> "TransformerLanguageModel":
+    def _read_checkpoint(cls, path: str | Path) -> tuple[dict, dict | None, dict]:
         payload = json.loads(Path(path).read_text(encoding="utf-8"))
-        if not isinstance(payload, dict) or not isinstance(payload.get("config"), dict):
+        if not isinstance(payload, dict):
+            raise ValueError("Checkpoint root must be a JSON object.")
+        if payload.get("checkpoint_version") == 2:
+            model_state = payload.get("model")
+            optimizer_state = payload.get("optimizer")
+            training_state = payload.get("training", {})
+            if not isinstance(model_state, dict) or not isinstance(training_state, dict):
+                raise ValueError("Checkpoint model or training metadata is invalid.")
+            return model_state, optimizer_state, training_state
+        # Backward compatibility with version-1 model-only checkpoints.
+        return payload, None, {}
+
+    @classmethod
+    def load(cls, path: str | Path, seed: int = 101) -> "TransformerLanguageModel":
+        model_state, _, _ = cls._read_checkpoint(path)
+        config = model_state.get("config")
+        if not isinstance(config, dict):
             raise ValueError("Checkpoint is missing its model configuration.")
-        config = payload["config"]
         model = cls(
             vocab_size=config["vocab_size"],
             block_size=config["block_size"],
@@ -802,5 +924,41 @@ class TransformerLanguageModel:
             ff_dim=config["ff_dim"],
             seed=seed,
         )
-        model.load_state_dict(payload)
+        model.load_state_dict(model_state)
         return model
+
+    @classmethod
+    def load_training_checkpoint(
+        cls,
+        path: str | Path,
+        seed: int = 101,
+    ):
+        """Return (model, AdamW optimizer, training metadata) for exact resume."""
+        from ownai.optim import AdamW
+
+        model_state, optimizer_state, training_state = cls._read_checkpoint(path)
+        config = model_state.get("config")
+        if not isinstance(config, dict):
+            raise ValueError("Checkpoint is missing its model configuration.")
+        model = cls(
+            vocab_size=config["vocab_size"],
+            block_size=config["block_size"],
+            embedding_dim=config["embedding_dim"],
+            num_heads=config["num_heads"],
+            num_layers=config["num_layers"],
+            ff_dim=config["ff_dim"],
+            seed=seed,
+        )
+        model.load_state_dict(model_state)
+        if optimizer_state is None:
+            raise ValueError("This checkpoint has no optimizer state and cannot resume training.")
+        if not isinstance(optimizer_state, dict):
+            raise ValueError("Checkpoint optimizer state is invalid.")
+        optimizer = AdamW(
+            beta1=optimizer_state.get("beta1", 0.9),
+            beta2=optimizer_state.get("beta2", 0.999),
+            epsilon=optimizer_state.get("epsilon", 1e-8),
+            weight_decay=optimizer_state.get("weight_decay", 0.01),
+        )
+        optimizer.load_state_dict(optimizer_state, model._parameter_pairs())
+        return model, optimizer, training_state
