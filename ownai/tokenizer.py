@@ -153,6 +153,8 @@ class BPETokenizer:
         following = [index + 1 for index in range(count)]
         following[-1] = -1
         alive = [True] * count
+        # A merged token may only participate in rules learned after its birth.
+        birth_rank = [-1] * count
         heap: list[tuple[int, int, int]] = []
 
         def schedule(left_index: int) -> None:
@@ -162,7 +164,7 @@ class BPETokenizer:
             if right_index < 0 or not alive[right_index]:
                 return
             rank = ranks.get((pieces[left_index], pieces[right_index]))
-            if rank is not None:
+            if rank is not None and rank > max(birth_rank[left_index], birth_rank[right_index]):
                 heapq.heappush(heap, (rank, left_index, right_index))
 
         for index in range(count - 1):
@@ -178,6 +180,7 @@ class BPETokenizer:
                 continue
 
             pieces[left_index] += pieces[right_index]
+            birth_rank[left_index] = rank
             alive[right_index] = False
             next_index = following[right_index]
             following[left_index] = next_index
