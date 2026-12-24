@@ -57,3 +57,53 @@ def test_load_documents_rejects_invalid_utf8(tmp_path):
     path.write_bytes(b"\xff\xfe")
     with pytest.raises(ValueError, match="UTF-8"):
         load_documents([path])
+
+
+
+def test_cli_trains_then_resumes_with_adamw_state(tmp_path):
+    from ownai.train import main
+    from ownai.transformer import TransformerLanguageModel
+
+    corpus = tmp_path / "corpus.txt"
+    corpus.write_text(
+        "First paragraph has enough words for a training example.\n\n"
+        "Second paragraph adds several more words for training.\n\n"
+        "Third paragraph is kept for validation and evaluation.\n\n"
+        "Fourth paragraph is the final held-out test document.",
+        encoding="utf-8",
+    )
+    checkpoint = tmp_path / "model.json"
+    tokenizer = tmp_path / "tokenizer.json"
+    metrics_csv = tmp_path / "metrics.csv"
+    metrics_json = tmp_path / "summary.json"
+    arguments = [
+        "--text-file", str(corpus),
+        "--epochs", "1",
+        "--learning-rate", "0.001",
+        "--batch-size", "2",
+        "--block-size", "2",
+        "--embedding-dim", "4",
+        "--heads", "2",
+        "--layers", "1",
+        "--ff-dim", "8",
+        "--vocab-size", "32",
+        "--max-new-tokens", "0",
+        "--checkpoint", str(checkpoint),
+        "--tokenizer-output", str(tokenizer),
+        "--metrics-csv", str(metrics_csv),
+        "--metrics-json", str(metrics_json),
+    ]
+
+    assert main(arguments) == 0
+    first_model, first_optimizer, first_metadata = TransformerLanguageModel.load_training_checkpoint(checkpoint)
+    first_steps = first_optimizer.step_count
+    assert first_metadata["completed_epochs"] == 1
+    assert first_steps > 0
+
+    assert main(arguments + ["--resume"]) == 0
+    resumed_model, resumed_optimizer, resumed_metadata = TransformerLanguageModel.load_training_checkpoint(checkpoint)
+    assert resumed_metadata["completed_epochs"] == 2
+    assert resumed_optimizer.step_count > first_steps
+    assert resumed_model.block_size == first_model.block_size
+    assert metrics_csv.exists()
+    assert metrics_json.exists()
