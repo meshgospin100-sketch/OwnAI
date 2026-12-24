@@ -1,8 +1,8 @@
-"""A tiny trainable next-token neural language model.
+"""A tiny context-window neural language model trained from random weights.
 
-The same embedding + softmax bigram baseline can consume IDs from either the
-character tokenizer or the BPE tokenizer. It predicts the next token from the
-current token only; longer context is a later architecture milestone.
+This is a feed-forward neural language model, not yet a Transformer. It embeds
+up to context_window previous tokens, concatenates those vectors, and predicts
+the next token with a softmax output layer.
 """
 
 from __future__ import annotations
@@ -13,30 +13,49 @@ from collections.abc import Sequence
 
 from ownai.tokenizer import BPETokenizer, CharacterTokenizer
 
-
 Tokenizer = CharacterTokenizer | BPETokenizer
 
 
 class TinyLanguageModel:
-    """Embedding + softmax bigram language model trained with SGD."""
+    """Fixed-window embedding model with manual backpropagation and SGD."""
 
-    def __init__(self, vocab_size: int, embedding_dim: int = 8, seed: int = 17) -> None:
+    def __init__(
+        self,
+        vocab_size: int,
+        embedding_dim: int = 8,
+        context_window: int = 4,
+        seed: int = 17,
+    ) -> None:
         if vocab_size < 2:
             raise ValueError("vocab_size must be at least 2.")
         if embedding_dim < 1:
             raise ValueError("embedding_dim must be positive.")
+        if context_window < 1:
+            raise ValueError("context_window must be positive.")
         self.vocab_size = vocab_size
         self.embedding_dim = embedding_dim
+        self.context_window = context_window
+        self.input_dim = embedding_dim * context_window
         rng = random.Random(seed)
         self.embeddings = [
             [rng.uniform(-0.1, 0.1) for _ in range(embedding_dim)]
             for _ in range(vocab_size)
         ]
         self.output_weights = [
-            [rng.uniform(-0.1, 0.1) for _ in range(embedding_dim)]
+            [rng.uniform(-0.1, 0.1) for _ in range(self.input_dim)]
             for _ in range(vocab_size)
         ]
         self.output_bias = [0.0 for _ in range(vocab_size)]
+
+    def _validate_context(self, context_ids: Sequence[int]) -> list[int]:
+        if not context_ids:
+            raise ValueError("Context must contain at least one token.")
+        if len(context_ids) > self.context_window:
+            context_ids = context_ids[-self.context_window:]
+        if any(not 0 <= token_id < self.vocab_size for token_id in context_ids):
+            raise ValueError("Input token ID is outside the model vocabulary.")
+        # Left-pad short contexts with token ID 0 (the tokenizer's <unk> ID).
+        return [0] * (self.context_window - len(context_ids)) + list(context_ids)
 
     def _softmax(self, logits: Sequence[float]) -> list[float]:
         maximum = max(logits)
@@ -44,69 +63,89 @@ class TinyLanguageModel:
         total = sum(exponents)
         return [value / total for value in exponents]
 
-    def predict_next(self, token_id: int) -> list[float]:
-        if not 0 <= token_id < self.vocab_size:
-            raise ValueError("Input token ID is outside the model vocabulary.")
-        embedding = self.embeddings[token_id]
+    def predict_next(self, context: int | Sequence[int]) -> list[float]:
+        """Return next-token probabilities from one token or a token context."""
+        context_ids = [context] if isinstance(context, int) else list(context)
+        padded = self._validate_context(context_ids)
+        features = [
+            value
+            for token_id in padded
+            for value in self.embeddings[token_id]
+        ]
         logits = [
-            sum(weight * value for weight, value in zip(row, embedding)) + bias
+            sum(weight * value for weight, value in zip(row, features)) + bias
             for row, bias in zip(self.output_weights, self.output_bias)
         ]
         return self._softmax(logits)
 
-    def loss(self, token_ids: Sequence[int]) -> float:
+    def _examples(self, token_ids: Sequence[int]) -> list[tuple[list[int], int]]:
         if len(token_ids) < 2:
             raise ValueError("Training text must contain at least two tokens.")
+        if any(not 0 <= token_id < self.vocab_size for token_id in token_ids):
+            raise ValueError("Token ID is outside the model vocabulary.")
+        examples = []
+        for target_index in range(1, len(token_ids)):
+            start = max(0, target_index - self.context_window)
+            examples.append((list(token_ids[start:target_index]), token_ids[target_index]))
+        return examples
+
+    def loss(self, token_ids: Sequence[int]) -> float:
+        examples = self._examples(token_ids)
         total = 0.0
-        for current_id, next_id in zip(token_ids, token_ids[1:]):
-            if not 0 <= current_id < self.vocab_size or not 0 <= next_id < self.vocab_size:
-                raise ValueError("Token ID is outside the model vocabulary.")
-            probability = max(1e-12, self.predict_next(current_id)[next_id])
+        for context_ids, target_id in examples:
+            probability = max(1e-12, self.predict_next(context_ids)[target_id])
             total -= math.log(probability)
-        return total / (len(token_ids) - 1)
+        return total / len(examples)
 
     def train(
         self,
         token_ids: Sequence[int],
         epochs: int = 300,
-        learning_rate: float = 0.15,
+        learning_rate: float = 0.05,
     ) -> float:
-        """Train next-token prediction and return final mean cross-entropy."""
-        if len(token_ids) < 2:
-            raise ValueError("Training text must contain at least two tokens.")
+        """Train next-token prediction over sliding context windows using SGD."""
+        examples = self._examples(token_ids)
         if epochs <= 0:
             raise ValueError("epochs must be positive.")
         if not math.isfinite(learning_rate) or learning_rate <= 0:
             raise ValueError("learning_rate must be positive and finite.")
-        if any(not 0 <= token_id < self.vocab_size for token_id in token_ids):
-            raise ValueError("Token ID is outside the model vocabulary.")
 
-        pairs = list(zip(token_ids, token_ids[1:]))
         for _ in range(epochs):
-            for current_id, target_id in pairs:
-                embedding = self.embeddings[current_id][:]
-                probabilities = self.predict_next(current_id)
+            for context_ids, target_id in examples:
+                padded = self._validate_context(context_ids)
+                embeddings = [self.embeddings[token_id][:] for token_id in padded]
+                features = [value for vector in embeddings for value in vector]
+                probabilities = self._softmax([
+                    sum(weight * value for weight, value in zip(row, features)) + bias
+                    for row, bias in zip(self.output_weights, self.output_bias)
+                ])
                 deltas = probabilities[:]
                 deltas[target_id] -= 1.0
 
-                embedding_gradient = [
-                    sum(
-                        deltas[row] * self.output_weights[row][column]
-                        for row in range(self.vocab_size)
-                    )
-                    for column in range(self.embedding_dim)
+                feature_gradient = [
+                    sum(deltas[row] * self.output_weights[row][column]
+                        for row in range(self.vocab_size))
+                    for column in range(self.input_dim)
                 ]
 
                 for row in range(self.vocab_size):
                     scale = learning_rate * deltas[row]
-                    for column in range(self.embedding_dim):
-                        self.output_weights[row][column] -= scale * embedding[column]
+                    for column in range(self.input_dim):
+                        self.output_weights[row][column] -= scale * features[column]
                     self.output_bias[row] -= scale
 
-                for column in range(self.embedding_dim):
-                    self.embeddings[current_id][column] -= (
-                        learning_rate * embedding_gradient[column]
-                    )
+                # Accumulate gradients for repeated token IDs before updating.
+                embedding_gradients = [[0.0] * self.embedding_dim
+                                       for _ in range(self.vocab_size)]
+                for position, token_id in enumerate(padded):
+                    offset = position * self.embedding_dim
+                    for column in range(self.embedding_dim):
+                        embedding_gradients[token_id][column] += (
+                            feature_gradient[offset + column]
+                        )
+                for token_id, gradient in enumerate(embedding_gradients):
+                    for column, value in enumerate(gradient):
+                        self.embeddings[token_id][column] -= learning_rate * value
 
         return self.loss(token_ids)
 
@@ -120,17 +159,14 @@ class TinyLanguageModel:
             raise ValueError("Tokenizer vocabulary size does not match the model.")
         if max_new_tokens < 0:
             raise ValueError("max_new_tokens cannot be negative.")
-        encoded = tokenizer.encode(prompt)
-        if not encoded:
+        generated_ids = tokenizer.encode(prompt)
+        if not generated_ids:
             raise ValueError("Generation prompt must contain at least one token.")
-
-        generated_ids = list(encoded)
-        current_id = encoded[-1]
         for _ in range(max_new_tokens):
-            probabilities = self.predict_next(current_id)
+            context = generated_ids[-self.context_window:]
+            probabilities = self.predict_next(context)
             next_id = max(range(self.vocab_size), key=probabilities.__getitem__)
             generated_ids.append(next_id)
-            current_id = next_id
         return tokenizer.decode(generated_ids)
 
 
@@ -145,13 +181,16 @@ DEMO_TEXT = (
 def main() -> int:
     tokenizer = BPETokenizer.train(DEMO_TEXT, vocab_size=48, min_frequency=2)
     token_ids = tokenizer.encode(DEMO_TEXT)
-    model = TinyLanguageModel(tokenizer.vocab_size, embedding_dim=12, seed=23)
+    model = TinyLanguageModel(
+        tokenizer.vocab_size, embedding_dim=12, context_window=4, seed=23
+    )
     initial_loss = model.loss(token_ids)
-    final_loss = model.train(token_ids, epochs=500, learning_rate=0.15)
+    final_loss = model.train(token_ids, epochs=500, learning_rate=0.05)
 
-    print("OwnAI BPE-token language model")
+    print("OwnAI BPE context-window language model")
     print(f"Tokenizer vocabulary size: {tokenizer.vocab_size}")
     print(f"Embedding dimensions: {model.embedding_dim}")
+    print(f"Context window: {model.context_window} previous tokens")
     print(f"Training tokens: {len(token_ids)}")
     print(f"Initial loss: {initial_loss:.4f}")
     print(f"Final loss:   {final_loss:.4f}")
