@@ -1,0 +1,7 @@
+OwnAI is a small language model project. We build our own neural network from random numbers and train it on text. A token is a small piece of text. A tokenizer turns text into token IDs. The model reads tokens and learns patterns in their order.
+
+A neural network contains layers of numbers called parameters. During training, the model makes a prediction and compares it with the correct next token. The difference is a loss. Backpropagation calculates how each parameter contributed to that loss. Gradient descent changes the parameters to reduce future loss.
+
+A Transformer uses attention to combine information from earlier tokens. Causal attention prevents a position from looking at future tokens. Each block also uses residual connections, layer normalization, and a feed-forward network. Repeating these blocks gives the model a deeper way to process a sequence.
+
+OwnAI starts with a small model because the goal is to understand every part of training. A useful language model needs a large, varied, legally usable dataset and careful evaluation. A low loss on a short training file does not prove that a model understands the world or gives reliable answers.
