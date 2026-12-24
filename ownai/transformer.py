@@ -213,7 +213,7 @@ class LayerNorm:
 class CausalSelfAttention:
     """Trainable multi-head scaled dot-product attention with a causal mask."""
 
-    def __init__(self, embedding_dim: int, num_heads: int, seed: int) -> None:
+    def __init__(self, embedding_dim: int, num_heads: int = 2, seed: int = 31) -> None:
         if embedding_dim < 1 or num_heads < 1 or embedding_dim % num_heads:
             raise ValueError("embedding_dim must be positive and divisible by num_heads.")
         self.embedding_dim = embedding_dim
