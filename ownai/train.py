@@ -302,13 +302,17 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Resuming from epoch {completed_epochs}; AdamW update {optimizer.step_count}.")
     else:
         minimum_vocab = len(set(train_text)) + 1
+        # Learn frequent merges from a bounded sample, while including every
+        # training character so common corpus characters never become UNK.
+        bpe_sample = train_text[:args.tokenizer_sample_chars]
+        remaining_characters = "".join(
+            character for character in sorted(set(train_text))
+            if character not in set(bpe_sample)
+        )
+        bpe_training_text = bpe_sample + "\n" + remaining_characters
         tokenizer = BPETokenizer.train(
-            train_text,
+            bpe_training_text,
             vocab_size=max(args.vocab_size, minimum_vocab),
-            min_frequency=args.min_merge_frequency,
-        ) if len(train_text) <= args.tokenizer_sample_chars else BPETokenizer.train(
-            train_text[:args.tokenizer_sample_chars],
-            vocab_size=max(args.vocab_size, len(set(train_text[:args.tokenizer_sample_chars])) + 1),
             min_frequency=args.min_merge_frequency,
         )
         model = TransformerLanguageModel(
