@@ -30,7 +30,7 @@ def test_training_reduces_next_character_loss():
     ids = tokenizer.encode(DEMO_TEXT)
     model = TinyLanguageModel(tokenizer.vocab_size, embedding_dim=12, seed=23)
     initial_loss = model.loss(ids)
-    final_loss = model.train(ids, epochs=500, learning_rate=0.15)
+    final_loss = model.train(ids, epochs=500, learning_rate=0.05)
     assert final_loss < initial_loss
 
 
@@ -46,3 +46,20 @@ def test_model_rejects_out_of_range_token():
     model = TinyLanguageModel(vocab_size=3)
     with pytest.raises(ValueError, match="outside"):
         model.predict_next(3)
+
+
+def test_context_window_uses_multiple_previous_tokens():
+    model = TinyLanguageModel(vocab_size=8, embedding_dim=4, context_window=3, seed=9)
+    first = model.predict_next([1, 2, 3])
+    second = model.predict_next([4, 2, 3])
+    assert first != second
+
+
+def test_context_is_truncated_to_configured_window():
+    model = TinyLanguageModel(vocab_size=8, embedding_dim=4, context_window=2, seed=9)
+    assert model.predict_next([1, 2, 3]) == model.predict_next([2, 3])
+
+
+def test_context_window_must_be_positive():
+    with pytest.raises(ValueError, match="context_window"):
+        TinyLanguageModel(vocab_size=8, context_window=0)
