@@ -208,10 +208,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--layers", type=int, default=1)
     parser.add_argument("--ff-dim", type=int, default=64)
     parser.add_argument("--vocab-size", type=int, default=256)
+    parser.add_argument("--tokenizer-sample-chars", type=int, default=100000,
+                        help="Maximum training characters used to learn BPE merges; encoding still covers the full corpus.")
     parser.add_argument("--min-merge-frequency", type=int, default=2)
     parser.add_argument("--validation-fraction", type=float, default=0.1)
     parser.add_argument("--test-fraction", type=float, default=0.1)
-    parser.add_argument("--max-corpus-mb", type=float, default=100.0)
+    parser.add_argument("--max-corpus-mb", type=float, default=5.0)
     parser.add_argument("--seed", type=int, default=101)
     parser.add_argument("--checkpoint", type=Path, default=DEFAULT_CHECKPOINT)
     parser.add_argument("--tokenizer-output", type=Path, default=DEFAULT_TOKENIZER)
@@ -236,6 +238,7 @@ def main(argv: list[str] | None = None) -> int:
         "--ff-dim": args.ff_dim,
         "--max-corpus-mb": args.max_corpus_mb,
         "--max-grad-norm": args.max_grad_norm,
+        "--tokenizer-sample-chars": args.tokenizer_sample_chars,
         "--learning-rate": args.learning_rate,
     }
     for name, value in positive_values.items():
@@ -303,6 +306,10 @@ def main(argv: list[str] | None = None) -> int:
             train_text,
             vocab_size=max(args.vocab_size, minimum_vocab),
             min_frequency=args.min_merge_frequency,
+        ) if len(train_text) <= args.tokenizer_sample_chars else BPETokenizer.train(
+            train_text[:args.tokenizer_sample_chars],
+            vocab_size=max(args.vocab_size, len(set(train_text[:args.tokenizer_sample_chars])) + 1),
+            min_frequency=args.min_merge_frequency,
         )
         model = TransformerLanguageModel(
             vocab_size=tokenizer.vocab_size,
@@ -361,6 +368,7 @@ def main(argv: list[str] | None = None) -> int:
         f"{model.num_heads} head(s), context {model.block_size}, FFN {model.ff_dim}"
     )
     print(f"Optimizer: AdamW | batch size: {args.batch_size} | learning rate: {args.learning_rate}")
+    print(f"BPE learning sample: {min(len(train_text), args.tokenizer_sample_chars)} training characters")
     print(f"Initial training loss: {initial_loss:.4f}")
 
     history = model.fit(
