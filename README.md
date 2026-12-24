@@ -18,10 +18,11 @@ The former Android/Java/Gradle application has been removed from the active sour
 
 1. A standard-library multilayer perceptron trained on XOR.
 2. A standard-library character-level bigram language model with a learned character embedding table and manual SGD gradients.
-3. A standard-library tokenizer module containing both a character tokenizer and a corpus-trained Unicode-character BPE tokenizer. The BPE tokenizer learns merge rules, encodes text into token IDs, decodes IDs, and saves/loads its vocabulary and merge rules.
-4. A fixed-context feed-forward language model that combines learned token embeddings with learned positional embeddings, then predicts the next token with softmax and manual backpropagation.
+3. Character and corpus-trained Unicode-character BPE tokenizers.
+4. A fixed-context feed-forward language model with learned token and positional embeddings.
+5. A separate, standard-library causal multi-head self-attention module with a tested forward pass and an explicit causal mask.
 
-This is still a small feed-forward model, not yet a Transformer or conversational assistant. Positional embeddings tell the model which context slot a token occupies; they do not provide self-attention.
+The self-attention module currently accepts embedded token vectors and returns contextual vectors. It is not yet connected to the language model, and its parameters are not yet trained by backpropagation. The project is therefore **not yet a complete Transformer or conversational assistant**.
 
 ## Start here
 
@@ -58,7 +59,7 @@ If virtual-environment creation is unavailable in your Termux setup, use your in
 
 ## Tokenizer scope and limitations
 
-The BPE implementation in this repository is an educational Unicode-character BPE tokenizer. It is not byte-level BPE, does not implement GPT-style pre-tokenization, and has not yet been trained on a large representative corpus. Its vocabulary is learned only from the text supplied to `BPETokenizer.train`. Unknown characters map to a dedicated unknown token.
+The BPE implementation is an educational Unicode-character BPE tokenizer. It is not byte-level BPE, does not implement GPT-style pre-tokenization, and has not yet been trained on a large representative corpus. Unknown characters map to a dedicated unknown token.
 
 ## Realistic capability target
 
