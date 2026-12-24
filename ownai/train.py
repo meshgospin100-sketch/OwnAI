@@ -293,6 +293,9 @@ def main(argv: list[str] | None = None) -> int:
             )
         if tokenizer.vocab_size != model.vocab_size:
             raise SystemExit("Saved tokenizer vocabulary does not match the saved model.")
+        tokenizer_digest = hashlib.sha256(args.tokenizer_output.read_bytes()).hexdigest()
+        if prior_training.get("tokenizer_sha256") != tokenizer_digest:
+            raise SystemExit("The saved tokenizer file differs from the tokenizer used by this checkpoint.")
         completed_epochs = int(prior_training.get("completed_epochs", 0))
         if abs(optimizer.weight_decay - args.weight_decay) > 1e-15:
             raise SystemExit(
@@ -305,9 +308,10 @@ def main(argv: list[str] | None = None) -> int:
         # Learn frequent merges from a bounded sample, while including every
         # training character so common corpus characters never become UNK.
         bpe_sample = train_text[:args.tokenizer_sample_chars]
+        sample_characters = set(bpe_sample)
         remaining_characters = "".join(
             character for character in sorted(set(train_text))
-            if character not in set(bpe_sample)
+            if character not in sample_characters
         )
         bpe_training_text = bpe_sample + "\n" + remaining_characters
         tokenizer = BPETokenizer.train(
@@ -338,6 +342,7 @@ def main(argv: list[str] | None = None) -> int:
         )
     if len(train_ids) <= model.block_size:
         print("Notice: the training partition is short for this context length.")
+    tokenizer_digest = hashlib.sha256(args.tokenizer_output.read_bytes()).hexdigest()
     model_digest = {
         "vocab_size": model.vocab_size,
         "block_size": model.block_size,
@@ -355,6 +360,7 @@ def main(argv: list[str] | None = None) -> int:
         "weight_decay": args.weight_decay,
         "seed": args.seed,
         "tokenizer_file": str(args.tokenizer_output),
+        "tokenizer_sha256": tokenizer_digest,
     }
 
     initial_loss = model.evaluate(train_ids)
