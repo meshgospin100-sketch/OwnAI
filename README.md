@@ -19,8 +19,9 @@ The former Android/Java/Gradle application has been removed from the active sour
 1. A standard-library multilayer perceptron trained on XOR.
 2. A standard-library character-level bigram language model with a learned character embedding table and manual SGD gradients.
 3. A standard-library tokenizer module containing both a character tokenizer and a corpus-trained Unicode-character BPE tokenizer. The BPE tokenizer learns merge rules, encodes text into token IDs, decodes IDs, and saves/loads its vocabulary and merge rules.
+4. A fixed-context feed-forward language model that combines learned token embeddings with learned positional embeddings, then predicts the next token with softmax and manual backpropagation.
 
-The language model can train on token IDs from either tokenizer. Its demo uses BPE IDs. It now has a configurable fixed context window: token embeddings for several previous tokens are concatenated and used to predict the next token with manual backpropagation and SGD. This is a small feed-forward context model, not yet a Transformer or conversational assistant.
+This is still a small feed-forward model, not yet a Transformer or conversational assistant. Positional embeddings tell the model which context slot a token occupies; they do not provide self-attention.
 
 ## Start here
 
