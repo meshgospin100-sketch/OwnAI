@@ -18,7 +18,7 @@ The former Android/Java/Gradle application has been removed so it cannot distrac
 
 ## Current status
 
-This is the repository foundation, not a finished assistant. The Python environment diagnostic is present; the trainable Python model, tokenizer, dataset pipeline, checkpoint format, and evaluation suite are the next engineering tasks.
+The first standard-library neural network is implemented and tested on the XOR learning problem. It demonstrates neurons, weights, biases, sigmoid activations, binary cross-entropy, and backpropagation. It is a small educational experiment, not yet a language model or conversational assistant.
 
 ## Start here
 
@@ -30,6 +30,7 @@ source .venv/bin/activate
 python -m pip install -e ".[dev]"
 python -m pytest
 python -m ownai.doctor
+python -m ownai.neural_network
 ```
 
 On Android/Termux, activate the environment with:
@@ -52,4 +53,4 @@ If virtual-environment creation is unavailable in your Termux setup, use your in
 
 ## Realistic capability target
 
-The first model will be small and educational. It will learn statistical patterns from its training corpus; it will not immediately behave like a modern large language model or a general-purpose personal assistant. We will improve it in measured stages rather than claim capabilities it has not demonstrated.
+A small model trained from random initialization is an educational foundation. The XOR network is not a language model and cannot chat. We will next build a character-level language model and evaluate what it learns in measured stages.
