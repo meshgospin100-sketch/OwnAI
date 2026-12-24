@@ -2,6 +2,7 @@ import json
 
 import pytest
 
+from ownai.optim import AdamW
 from ownai.tokenizer import CharacterTokenizer
 from ownai.transformer import CausalSelfAttention, LayerNorm, TransformerLanguageModel
 
@@ -84,6 +85,25 @@ def test_transformer_trains_and_reduces_loss_on_tiny_repeated_pattern():
     assert history[-1]["train_loss"] < initial
 
 
+def test_transformer_mini_batch_performs_one_adamw_update():
+    model = TransformerLanguageModel(
+        vocab_size=6, block_size=3, embedding_dim=8, num_heads=2,
+        num_layers=1, ff_dim=12, seed=3,
+    )
+    optimizer = AdamW(weight_decay=0.0)
+    before = model.token_embeddings[1][0]
+    result = model.train_batch(
+        [[1, 2, 3], [2, 3, 1]],
+        [[2, 3, 1], [3, 1, 2]],
+        optimizer=optimizer,
+        learning_rate=0.001,
+    )
+    assert result["loss"] > 0
+    assert result["grad_norm"] > 0
+    assert optimizer.step_count == 1
+    assert model.token_embeddings[1][0] != before
+
+
 def test_transformer_checkpoint_round_trip(tmp_path):
     model = TransformerLanguageModel(
         vocab_size=6, block_size=4, embedding_dim=8, num_heads=2,
@@ -98,6 +118,30 @@ def test_transformer_checkpoint_round_trip(tmp_path):
         assert actual_row == pytest.approx(expected_row)
 
 
+def test_training_checkpoint_restores_adamw_and_epoch_metadata(tmp_path):
+    tokenizer = CharacterTokenizer.from_text("abababababababab")
+    token_ids = tokenizer.encode("abababababababab")
+    model = TransformerLanguageModel(
+        vocab_size=tokenizer.vocab_size, block_size=2, embedding_dim=8,
+        num_heads=2, num_layers=1, ff_dim=12, seed=5,
+    )
+    optimizer = AdamW(weight_decay=0.01)
+    path = tmp_path / "training.json"
+    model.fit(
+        token_ids, epochs=1, batch_size=2, learning_rate=0.001,
+        optimizer=optimizer, checkpoint_path=path,
+        checkpoint_metadata={"dataset_sha256": "abc"},
+    )
+    restored, restored_optimizer, metadata = TransformerLanguageModel.load_training_checkpoint(path)
+    assert restored_optimizer.step_count == optimizer.step_count
+    assert metadata["completed_epochs"] == 1
+    assert metadata["dataset_sha256"] == "abc"
+    expected = model.forward([1, 2])
+    actual = restored.forward([1, 2])
+    for actual_row, expected_row in zip(actual, expected):
+        assert actual_row == pytest.approx(expected_row)
+
+
 def test_checkpoint_rejects_parameter_shape_mismatch(tmp_path):
     model = TransformerLanguageModel(
         vocab_size=6, block_size=4, embedding_dim=8, num_heads=2,
@@ -106,7 +150,7 @@ def test_checkpoint_rejects_parameter_shape_mismatch(tmp_path):
     path = tmp_path / "model.json"
     model.save(path)
     payload = json.loads(path.read_text(encoding="utf-8"))
-    payload["position_embeddings"].pop()
+    payload["model"]["position_embeddings"].pop()
     path.write_text(json.dumps(payload), encoding="utf-8")
     with pytest.raises(ValueError, match="shape mismatch"):
         TransformerLanguageModel.load(path)
