@@ -12,20 +12,20 @@ The first Java RNN prototype was removed from the active source tree with the An
 
 ## Phase 1 — A small model we own
 
-- [x] Implement a first neural network from randomly initialized weights.
-- [x] Implement its forward pass, sigmoid activation, binary cross-entropy loss, backpropagation, and SGD updates.
-- [x] Train and test the network on the XOR problem using only the Python standard library.
-- [x] Define a deterministic character-level tokenizer with an unknown-character token.
-- [x] Implement a corpus-trained Unicode-character BPE tokenizer with merge rules, token IDs, decoding, and JSON save/load.
-- [x] Add BPE tokenizer tests for merges, round trips, unknown characters, validation, and persistence.
-- [x] Implement a tiny embedding-based character bigram language model from random initialization.
-- [x] Implement softmax next-character prediction and manual SGD gradients.
-- [x] Add a configurable context window with learned token embeddings.
+- [x] Implement a first neural network from randomly initialized weights, forward pass, loss, backpropagation, and SGD.
+- [x] Train and test the network on XOR using only the Python standard library.
+- [x] Implement deterministic character tokenization and Unicode-character BPE tokenization.
+- [x] Implement a tiny embedding-based character bigram language model.
+- [x] Implement a configurable context window with learned token embeddings.
 - [x] Add learned positional embeddings and manual gradient updates for each context slot.
+- [x] Implement a standalone causal multi-head self-attention forward pass.
+- [x] Test attention normalization, tensor dimensions, causal masking, and that future tokens cannot affect earlier outputs.
+- [ ] Implement and test backpropagation through self-attention.
+- [ ] Connect trainable attention to token/position embeddings and the language-model prediction head.
 - [ ] Train and evaluate on a larger, documented text corpus with separate held-out data.
-- [ ] Save and reload language-model checkpoints.
+- [ ] Save and reload complete language-model checkpoints.
 
-The current model concatenates token embeddings plus learned position vectors for several previous tokens before next-token prediction. It is a feed-forward context model, not yet a Transformer or conversational assistant.
+The new attention module is a real scaled dot-product attention implementation with query, key, value, and output projections. Its causal mask prevents each position from attending to later positions. It is currently a standalone forward-pass component, not a fully trainable Transformer block.
 
 ## Phase 2 — Data pipeline
 
@@ -48,8 +48,7 @@ The current model concatenates token embeddings plus learned position vectors fo
 - Compare character and subword tokenization.
 - Add checkpoint resume including optimizer state.
 - Profile memory and speed on the actual target device.
-- Implement causal self-attention and a small decoder-only Transformer after measuring this baseline.
-- Keep every architecture change testable and benchmarked.
+- Build a decoder-only Transformer from tested causal attention, normalization, feed-forward layers, and residual connections.
 
 ## Phase 5 — Assistant capabilities
 
