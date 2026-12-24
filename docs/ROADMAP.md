@@ -6,7 +6,6 @@
 - [x] Add a Python environment diagnostic.
 - [x] Add Python CI checks.
 - [x] Remove the Android application, Java UI, Gradle files, and APK workflow.
-- [x] Keep the repository focused on AI model research.
 - [ ] Verify the cleaned repository and CI run.
 
 The first Java RNN prototype was removed from the active source tree with the Android app. Its earlier implementation remains available in Git history for reference; the active model is being implemented and tested in Python.
@@ -21,11 +20,12 @@ The first Java RNN prototype was removed from the active source tree with the An
 - [x] Add BPE tokenizer tests for merges, round trips, unknown characters, validation, and persistence.
 - [x] Implement a tiny embedding-based character bigram language model from random initialization.
 - [x] Implement softmax next-character prediction and manual SGD gradients.
-- [x] Add deterministic tests for tokenization, probability distributions, generation, validation, and loss reduction.
+- [x] Add a configurable context window with learned token embeddings.
+- [x] Add learned positional embeddings and manual gradient updates for each context slot.
 - [ ] Train and evaluate on a larger, documented text corpus with separate held-out data.
 - [ ] Save and reload language-model checkpoints.
 
-The XOR network is a foundational learning experiment only. The current BPE language model is a small feed-forward context-window model: it concatenates embeddings for several previous tokens before next-token prediction. It is not yet a Transformer or conversational assistant.
+The current model concatenates token embeddings plus learned position vectors for several previous tokens before next-token prediction. It is a feed-forward context model, not yet a Transformer or conversational assistant.
 
 ## Phase 2 — Data pipeline
 
@@ -48,7 +48,7 @@ The XOR network is a foundational learning experiment only. The current BPE lang
 - Compare character and subword tokenization.
 - Add checkpoint resume including optimizer state.
 - Profile memory and speed on the actual target device.
-- Add positional embeddings and self-attention, then build a small decoder-only Transformer only after this context-window baseline is measured.
+- Implement causal self-attention and a small decoder-only Transformer after measuring this baseline.
 - Keep every architecture change testable and benchmarked.
 
 ## Phase 5 — Assistant capabilities
