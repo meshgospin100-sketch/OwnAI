@@ -17,6 +17,8 @@ The first Java RNN prototype was removed from the active source tree with the An
 - [x] Implement its forward pass, sigmoid activation, binary cross-entropy loss, backpropagation, and SGD updates.
 - [x] Train and test the network on the XOR problem using only the Python standard library.
 - [x] Define a deterministic character-level tokenizer with an unknown-character token.
+- [x] Implement a corpus-trained Unicode-character BPE tokenizer with merge rules, token IDs, decoding, and JSON save/load.
+- [x] Add BPE tokenizer tests for merges, round trips, unknown characters, validation, and persistence.
 - [x] Implement a tiny embedding-based character bigram language model from random initialization.
 - [x] Implement softmax next-character prediction and manual SGD gradients.
 - [x] Add deterministic tests for tokenization, probability distributions, generation, validation, and loss reduction.
