@@ -3,7 +3,7 @@ import json
 import pytest
 
 from ownai.tokenizer import CharacterTokenizer
-from ownai.transformer import CausalSelfAttention, TransformerLanguageModel
+from ownai.transformer import CausalSelfAttention, LayerNorm, TransformerLanguageModel
 
 
 def _objective(attention, inputs, upstream):
@@ -15,7 +15,11 @@ def _objective(attention, inputs, upstream):
     )
 
 
-def test_attention_backward_query_gradient_matches_finite_difference():
+@pytest.mark.parametrize(
+    "projection_name",
+    ["query_projection", "key_projection", "value_projection", "output_projection"],
+)
+def test_attention_backward_projection_gradients_match_finite_difference(projection_name):
     attention = CausalSelfAttention(embedding_dim=4, num_heads=2, seed=13)
     inputs = [[0.2, -0.1, 0.4, 0.3], [0.5, 0.7, -0.2, 0.1]]
     upstream = [[0.3, -0.2, 0.1, 0.4], [-0.1, 0.2, 0.5, -0.3]]
@@ -23,9 +27,10 @@ def test_attention_backward_query_gradient_matches_finite_difference():
     attention.zero_grad()
     attention.forward(inputs)
     attention.backward(upstream)
-    analytic = attention.query_projection.grad_weights[0][0]
+    projection = getattr(attention, projection_name)
+    analytic = projection.grad_weights[0][0]
 
-    parameter = attention.query_projection.weights
+    parameter = projection.weights
     original = parameter[0][0]
     epsilon = 1e-5
     parameter[0][0] = original + epsilon
@@ -35,6 +40,26 @@ def test_attention_backward_query_gradient_matches_finite_difference():
     parameter[0][0] = original
     numeric = (plus - minus) / (2.0 * epsilon)
     assert analytic == pytest.approx(numeric, rel=2e-3, abs=2e-5)
+
+
+def test_layer_norm_input_gradient_matches_finite_difference():
+    layer = LayerNorm(dimension=4)
+    inputs = [[0.2, -0.1, 0.4, 0.3], [0.5, 0.7, -0.2, 0.1]]
+    upstream = [[0.3, -0.2, 0.1, 0.4], [-0.1, 0.2, 0.5, -0.3]]
+    layer.forward(inputs)
+    analytic = layer.backward(upstream)[0][0]
+
+    epsilon = 1e-5
+    original = inputs[0][0]
+
+    def objective(value):
+        changed = [row[:] for row in inputs]
+        changed[0][0] = value
+        output = layer.forward(changed)
+        return sum(output[t][d] * upstream[t][d] for t in range(2) for d in range(4))
+
+    numeric = (objective(original + epsilon) - objective(original - epsilon)) / (2.0 * epsilon)
+    assert analytic == pytest.approx(numeric, rel=2e-5, abs=2e-5)
 
 
 def test_transformer_logits_are_causal():
