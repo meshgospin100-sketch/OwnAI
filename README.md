@@ -16,12 +16,11 @@ The former Android/Java/Gradle application has been removed from the active sour
 
 ## Current status
 
-OwnAI has two educational milestones:
-
 1. A standard-library multilayer perceptron trained on XOR.
-2. A standard-library character-level bigram language model with a learned character embedding table, softmax next-character prediction, and manual SGD gradients.
+2. A standard-library character-level bigram language model with a learned character embedding table and manual SGD gradients.
+3. A standard-library tokenizer module containing both a character tokenizer and a corpus-trained Unicode-character BPE tokenizer. The BPE tokenizer learns merge rules, encodes text into token IDs, decodes IDs, and saves/loads its vocabulary and merge rules.
 
-The character model is a very small baseline. It predicts the next character from the current character; it does not yet understand context across multiple characters or provide conversational ability.
+The language model still uses the character tokenizer. The BPE tokenizer is implemented and tested separately; integrating subword IDs into a context-aware language model is a later milestone. The bigram model is a small baseline, not a conversational assistant.
 
 ## Start here
 
@@ -35,6 +34,7 @@ python -m pytest
 python -m ownai.doctor
 python -m ownai.neural_network
 python -m ownai.language_model
+python -m ownai.tokenizer
 ```
 
 On Android/Termux, activate the environment with:
@@ -55,6 +55,10 @@ If virtual-environment creation is unavailable in your Termux setup, use your in
 6. Do not include private, sensitive, identifying, or unlicensed material.
 7. Verify every milestone with tests and reproducible experiments before calling it complete.
 
+## Tokenizer scope and limitations
+
+The BPE implementation in this repository is an educational Unicode-character BPE tokenizer. It is not byte-level BPE, does not implement GPT-style pre-tokenization, and has not yet been trained on a large representative corpus. Its vocabulary is learned only from the text supplied to `BPETokenizer.train`. Unknown characters map to a dedicated unknown token.
+
 ## Realistic capability target
 
-A small model trained from random initialization is an educational foundation, not a ChatGPT-scale model. The first character-level baseline is deliberately limited; future work must improve context handling, data quality, evaluation, and model capacity.
+A small model trained from random initialization is an educational foundation, not a ChatGPT-scale model. Model quality depends on architecture, data quality, tokenization, compute, and evaluation. A larger model requires substantially more compute and carefully sourced data.
