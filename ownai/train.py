@@ -52,6 +52,8 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.epochs < 1 or args.max_new_tokens < 0:
         raise SystemExit("--epochs must be positive and --max-new-tokens cannot be negative.")
+    if args.embedding_dim < 1 or args.heads < 1 or args.layers < 1 or args.block_size < 1 or args.ff_dim < 1:
+        raise SystemExit("--embedding-dim, --heads, --layers, --block-size, and --ff-dim must be positive.")
     if args.embedding_dim % args.heads:
         raise SystemExit("--embedding-dim must be divisible by --heads.")
 
@@ -111,7 +113,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Final training loss: {final['train_loss']:.4f}")
     if "validation_loss" in final:
         print(f"Final validation loss: {final['validation_loss']:.4f}")
-        print(f"Validation perplexity: {math.exp(min(20.0, final['validation_loss'])):.2f}")
+        print(f"Validation perplexity: {math.exp(final['validation_loss']):.2f}")
     print(f"Checkpoint saved: {args.checkpoint}")
     print(f"Tokenizer saved: {args.tokenizer_output}")
     if args.sample:
