@@ -1,8 +1,8 @@
-"""A tiny trainable character-level neural language model.
+"""A tiny trainable next-token neural language model.
 
-This is a bigram model: it embeds the current character and predicts the next
-character with a softmax output layer. All parameters start randomly; training,
-gradients, and softmax use only the Python standard library.
+The same embedding + softmax bigram baseline can consume IDs from either the
+character tokenizer or the BPE tokenizer. It predicts the next token from the
+current token only; longer context is a later architecture milestone.
 """
 
 from __future__ import annotations
@@ -11,7 +11,10 @@ import math
 import random
 from collections.abc import Sequence
 
-from ownai.tokenizer import CharacterTokenizer
+from ownai.tokenizer import BPETokenizer, CharacterTokenizer
+
+
+Tokenizer = CharacterTokenizer | BPETokenizer
 
 
 class TinyLanguageModel:
@@ -68,7 +71,7 @@ class TinyLanguageModel:
         epochs: int = 300,
         learning_rate: float = 0.15,
     ) -> float:
-        """Train next-character prediction and return final mean cross-entropy."""
+        """Train next-token prediction and return final mean cross-entropy."""
         if len(token_ids) < 2:
             raise ValueError("Training text must contain at least two tokens.")
         if epochs <= 0:
@@ -86,10 +89,11 @@ class TinyLanguageModel:
                 deltas = probabilities[:]
                 deltas[target_id] -= 1.0
 
-                # Compute the embedding gradient before changing output weights.
                 embedding_gradient = [
-                    sum(deltas[row] * self.output_weights[row][column]
-                        for row in range(self.vocab_size))
+                    sum(
+                        deltas[row] * self.output_weights[row][column]
+                        for row in range(self.vocab_size)
+                    )
                     for column in range(self.embedding_dim)
                 ]
 
@@ -108,7 +112,7 @@ class TinyLanguageModel:
 
     def generate(
         self,
-        tokenizer: CharacterTokenizer,
+        tokenizer: Tokenizer,
         prompt: str,
         max_new_tokens: int = 80,
     ) -> str:
@@ -118,19 +122,16 @@ class TinyLanguageModel:
             raise ValueError("max_new_tokens cannot be negative.")
         encoded = tokenizer.encode(prompt)
         if not encoded:
-            raise ValueError("Generation prompt must contain at least one character.")
+            raise ValueError("Generation prompt must contain at least one token.")
 
-        generated = list(prompt)
+        generated_ids = list(encoded)
         current_id = encoded[-1]
         for _ in range(max_new_tokens):
             probabilities = self.predict_next(current_id)
             next_id = max(range(self.vocab_size), key=probabilities.__getitem__)
-            next_character = tokenizer.decode([next_id])
-            if not next_character:
-                break
-            generated.append(next_character)
+            generated_ids.append(next_id)
             current_id = next_id
-        return "".join(generated)
+        return tokenizer.decode(generated_ids)
 
 
 DEMO_TEXT = (
@@ -142,18 +143,19 @@ DEMO_TEXT = (
 
 
 def main() -> int:
-    tokenizer = CharacterTokenizer.from_text(DEMO_TEXT)
+    tokenizer = BPETokenizer.train(DEMO_TEXT, vocab_size=48, min_frequency=2)
     token_ids = tokenizer.encode(DEMO_TEXT)
     model = TinyLanguageModel(tokenizer.vocab_size, embedding_dim=12, seed=23)
     initial_loss = model.loss(token_ids)
     final_loss = model.train(token_ids, epochs=500, learning_rate=0.15)
 
-    print("OwnAI character-level language model")
-    print(f"Vocabulary size: {tokenizer.vocab_size}")
+    print("OwnAI BPE-token language model")
+    print(f"Tokenizer vocabulary size: {tokenizer.vocab_size}")
     print(f"Embedding dimensions: {model.embedding_dim}")
+    print(f"Training tokens: {len(token_ids)}")
     print(f"Initial loss: {initial_loss:.4f}")
     print(f"Final loss:   {final_loss:.4f}")
-    print(f"Generated sample: {model.generate(tokenizer, 'ownai', max_new_tokens=60)}")
+    print(f"Generated sample: {model.generate(tokenizer, 'ownai', max_new_tokens=20)}")
     return 0
 
 
