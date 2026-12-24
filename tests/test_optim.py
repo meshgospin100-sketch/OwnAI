@@ -37,5 +37,5 @@ def test_adamw_rejects_non_finite_gradients():
 def test_adamw_rejects_invalid_hyperparameters():
     with pytest.raises(ValueError, match="beta"):
         AdamW(beta1=1.0)
-    with pytest.raises(ValueError, match="weight decay"):
+    with pytest.raises(ValueError, match="Weight decay"):
         AdamW(weight_decay=-0.1)
