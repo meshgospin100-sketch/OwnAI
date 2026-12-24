@@ -1,8 +1,7 @@
-"""A tiny context-window neural language model trained from random weights.
+"""A tiny feed-forward language model with learned token and position embeddings.
 
-This is a feed-forward neural language model, not yet a Transformer. It embeds
-up to context_window previous tokens, concatenates those vectors, and predicts
-the next token with a softmax output layer.
+This is not yet a Transformer: it concatenates the embeddings of a fixed number
+of previous tokens and predicts the next token with a softmax output layer.
 """
 
 from __future__ import annotations
@@ -17,7 +16,7 @@ Tokenizer = CharacterTokenizer | BPETokenizer
 
 
 class TinyLanguageModel:
-    """Fixed-window embedding model with manual backpropagation and SGD."""
+    """Fixed-window model with learned token/position embeddings and manual SGD."""
 
     def __init__(
         self,
@@ -41,6 +40,11 @@ class TinyLanguageModel:
             [rng.uniform(-0.1, 0.1) for _ in range(embedding_dim)]
             for _ in range(vocab_size)
         ]
+        # One learned position vector for each slot in the context window.
+        self.position_embeddings = [
+            [rng.uniform(-0.1, 0.1) for _ in range(embedding_dim)]
+            for _ in range(context_window)
+        ]
         self.output_weights = [
             [rng.uniform(-0.1, 0.1) for _ in range(self.input_dim)]
             for _ in range(vocab_size)
@@ -54,8 +58,15 @@ class TinyLanguageModel:
             context_ids = context_ids[-self.context_window:]
         if any(not 0 <= token_id < self.vocab_size for token_id in context_ids):
             raise ValueError("Input token ID is outside the model vocabulary.")
-        # Left-pad short contexts with token ID 0 (the tokenizer's <unk> ID).
         return [0] * (self.context_window - len(context_ids)) + list(context_ids)
+
+    def _features(self, padded_context: Sequence[int]) -> list[float]:
+        return [
+            self.embeddings[token_id][dimension]
+            + self.position_embeddings[position][dimension]
+            for position, token_id in enumerate(padded_context)
+            for dimension in range(self.embedding_dim)
+        ]
 
     def _softmax(self, logits: Sequence[float]) -> list[float]:
         maximum = max(logits)
@@ -66,12 +77,7 @@ class TinyLanguageModel:
     def predict_next(self, context: int | Sequence[int]) -> list[float]:
         """Return next-token probabilities from one token or a token context."""
         context_ids = [context] if isinstance(context, int) else list(context)
-        padded = self._validate_context(context_ids)
-        features = [
-            value
-            for token_id in padded
-            for value in self.embeddings[token_id]
-        ]
+        features = self._features(self._validate_context(context_ids))
         logits = [
             sum(weight * value for weight, value in zip(row, features)) + bias
             for row, bias in zip(self.output_weights, self.output_bias)
@@ -113,8 +119,7 @@ class TinyLanguageModel:
         for _ in range(epochs):
             for context_ids, target_id in examples:
                 padded = self._validate_context(context_ids)
-                embeddings = [self.embeddings[token_id][:] for token_id in padded]
-                features = [value for vector in embeddings for value in vector]
+                features = self._features(padded)
                 probabilities = self._softmax([
                     sum(weight * value for weight, value in zip(row, features)) + bias
                     for row, bias in zip(self.output_weights, self.output_bias)
@@ -122,6 +127,7 @@ class TinyLanguageModel:
                 deltas = probabilities[:]
                 deltas[target_id] -= 1.0
 
+                # Compute input gradients before changing the output weights.
                 feature_gradient = [
                     sum(deltas[row] * self.output_weights[row][column]
                         for row in range(self.vocab_size))
@@ -134,18 +140,23 @@ class TinyLanguageModel:
                         self.output_weights[row][column] -= scale * features[column]
                     self.output_bias[row] -= scale
 
-                # Accumulate gradients for repeated token IDs before updating.
                 embedding_gradients = [[0.0] * self.embedding_dim
                                        for _ in range(self.vocab_size)]
+                position_gradients = [[0.0] * self.embedding_dim
+                                      for _ in range(self.context_window)]
                 for position, token_id in enumerate(padded):
                     offset = position * self.embedding_dim
-                    for column in range(self.embedding_dim):
-                        embedding_gradients[token_id][column] += (
-                            feature_gradient[offset + column]
-                        )
+                    for dimension in range(self.embedding_dim):
+                        gradient = feature_gradient[offset + dimension]
+                        embedding_gradients[token_id][dimension] += gradient
+                        position_gradients[position][dimension] += gradient
+
                 for token_id, gradient in enumerate(embedding_gradients):
-                    for column, value in enumerate(gradient):
-                        self.embeddings[token_id][column] -= learning_rate * value
+                    for dimension, value in enumerate(gradient):
+                        self.embeddings[token_id][dimension] -= learning_rate * value
+                for position, gradient in enumerate(position_gradients):
+                    for dimension, value in enumerate(gradient):
+                        self.position_embeddings[position][dimension] -= learning_rate * value
 
         return self.loss(token_ids)
 
@@ -187,10 +198,11 @@ def main() -> int:
     initial_loss = model.loss(token_ids)
     final_loss = model.train(token_ids, epochs=500, learning_rate=0.05)
 
-    print("OwnAI BPE context-window language model")
+    print("OwnAI BPE positional-context language model")
     print(f"Tokenizer vocabulary size: {tokenizer.vocab_size}")
     print(f"Embedding dimensions: {model.embedding_dim}")
     print(f"Context window: {model.context_window} previous tokens")
+    print(f"Position vectors: {len(model.position_embeddings)}")
     print(f"Training tokens: {len(token_ids)}")
     print(f"Initial loss: {initial_loss:.4f}")
     print(f"Final loss:   {final_loss:.4f}")
