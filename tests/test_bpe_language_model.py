@@ -36,4 +36,5 @@ def test_bpe_model_uses_configured_context_window():
     tokenizer, token_ids, model = make_bpe_model()
     assert model.context_window == 4
     assert model.input_dim == model.embedding_dim * 4
+    assert len(model.position_embeddings) == 4
     assert model.loss(token_ids) > 0
