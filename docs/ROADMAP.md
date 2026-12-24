@@ -13,12 +13,16 @@ The first Java RNN prototype was removed from the active source tree with the An
 
 ## Phase 1 — A small model we own
 
-- Define a reproducible character-level tokenizer.
-- Implement a tiny neural language model with randomly initialized weights.
-- Implement the forward pass, loss function, gradients, and optimizer.
-- Train on a small, documented text corpus.
-- Save and reload model checkpoints.
-- Add deterministic tests for shapes, loss reduction on a tiny corpus, and checkpoint round-trips.
+- [x] Implement a first neural network from randomly initialized weights.
+- [x] Implement its forward pass, sigmoid activation, binary cross-entropy loss, backpropagation, and SGD updates.
+- [x] Train and test the network on the XOR problem using only the Python standard library.
+- [ ] Define a reproducible character-level tokenizer.
+- [ ] Implement a tiny neural language model with randomly initialized weights.
+- [ ] Train on a small, documented text corpus.
+- [ ] Save and reload language-model checkpoints.
+- [ ] Add deterministic tests for language-model shapes, loss reduction, and checkpoint round-trips.
+
+The XOR network is a foundational learning experiment only. It is not the language model and cannot generate text.
 
 ## Phase 2 — Data pipeline
 
