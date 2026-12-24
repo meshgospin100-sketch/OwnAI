@@ -1,56 +1,55 @@
 # OwnAI
 
-OwnAI is a from-scratch language-model project. It does not embed or call another model. The Android app initializes its own recurrent neural network with random weights and trains those weights on text entered by the user.
+**OwnAI is a from-scratch AI model research project.** This repository is dedicated to building, training, evaluating, and improving our own neural language model.
 
-<details>
-<summary>Current implementation</summary>
+It is not a wrapper around an online AI API and will not rely on downloaded pretrained model weights. The model will begin with randomly initialized parameters that we train ourselves using permitted datasets.
 
-- Android app: offline Java application.
-- Model: character-level recurrent neural network (RNN).
-- Tokenizer: Unicode code point vocabulary built from the training corpus.
-- Learning: next-character prediction, backpropagation through time, gradient clipping, and Adam optimization.
-- Generation: autoregressive sampling with temperature and top-k.
-- Storage: model weights saved in the app's private local storage.
-- Tests: JVM tests for training, generation, prompt validation, and model save/load.
-- No Internet permission, remote inference, pretrained weights, or external model downloads.
+## Repository scope
 
-</details>
+This repository contains the model research code, data preparation tools, experiments, tests, and technical documentation.
 
-## Important capability limit
+- Python is the primary implementation language.
+- Training and evaluation code belongs in `ownai/`.
+- Automated checks run through GitHub Actions.
+- Dataset instructions and provenance belong in `data/`.
+- Design notes and milestones belong in `docs/`.
 
-This is a real, small neural language model, not yet a general-purpose assistant or a large language model comparable to modern commercial systems. It predicts one character at a time from patterns in its training text. It can repeat examples and produce incorrect or incoherent output. Training loss measures fit to the training corpus; it does not establish understanding or factual reliability.
+The former Android/Java/Gradle application has been removed so it cannot distract from model development. Its code remains recoverable from earlier Git commits if we later need to study the first RNN experiment. An Android app can be created as a separate client after the model is ready.
 
-The app ships with a short original starter corpus so its training path can be tested immediately. Replace or extend it with accurate material that you created or are allowed to use. The first version accepts up to 100,000 Unicode code points and 512 distinct symbols. It trains a 48-unit hidden-state RNN for 12 epochs by default. These are intentionally small mobile settings.
+## Current status
 
-## Build the Android APK
+This is the repository foundation, not a finished assistant. The Python environment diagnostic is present; the trainable Python model, tokenizer, dataset pipeline, checkpoint format, and evaluation suite are the next engineering tasks.
 
-A GitHub Actions workflow builds and tests the app on each push to `main`.
+## Start here
 
-- Debug APK: `app/build/outputs/apk/debug/app-debug.apk`
-- Unit tests: `gradle :app:testDebugUnitTest`
-- Build task: `gradle :app:assembleDebug`
-
-The APK is a debug build for testing, not a signed Play Store release. GitHub Actions publishes it as an artifact when the workflow succeeds.
-
-## Run locally
-
-Open this repository in Android Studio and build the `app` module, or use a compatible Android SDK and Gradle installation:
+Requirements: Python 3.10 or newer.
 
 ```bash
-gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -e ".[dev]"
+python -m pytest
+python -m ownai.doctor
 ```
 
-Install the debug APK on an Android device. Open OwnAI, edit the training text if needed, tap **Train from random weights**, then use **Generate**. Saving stores the model only inside the app's private data directory on that device.
+On Android/Termux, activate the environment with:
 
-## Roadmap
+```bash
+source .venv/bin/activate
+```
 
-1. Add a robust corpus importer, dataset provenance records, and train/validation split.
-2. Add a tokenizer comparison and held-out evaluation.
-3. Improve training: configurable epochs/hidden size, learning-rate controls, checkpoint resume, and loss curves.
-4. Add a larger architecture only after measuring phone memory and speed.
-5. Evaluate quality on text excluded from training and report limitations.
-6. Add conversational fine-grained datasets only when their source and permission are clear.
+If virtual-environment creation is unavailable in your Termux setup, use your installed Python environment and install only the packages specified by this project.
 
-## Data rights and ownership
+## Engineering principles
 
-You control original code and weights you create, subject to applicable law and the terms/rights of dependencies and training data. Only use text you created, have permission to use, or that is clearly licensed for your intended purpose. A repository being public does not itself grant permission to reuse its code or training data. The project has not selected a general-purpose open-source license; no license is implied.
+1. Implement the model ourselves and make its math inspectable.
+2. Start small enough to train and test on available hardware.
+3. Record random seeds, dataset provenance, hyperparameters, and evaluation results.
+4. Keep training, validation, and test data separate.
+5. Never claim intelligence or factual reliability from a low training loss alone.
+6. Do not include private, identifying, or unlicensed training data.
+7. Verify every milestone with tests and reproducible experiments before calling it complete.
+
+## Realistic capability target
+
+The first model will be small and educational. It will learn statistical patterns from its training corpus; it will not immediately behave like a modern large language model or a general-purpose personal assistant. We will improve it in measured stages rather than claim capabilities it has not demonstrated.
