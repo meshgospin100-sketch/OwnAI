@@ -25,7 +25,7 @@ The first Java RNN prototype was removed from the active source tree with the An
 - [ ] Train and evaluate on a larger, documented text corpus with separate held-out data.
 - [ ] Save and reload language-model checkpoints.
 
-The XOR network is a foundational learning experiment only. The new character bigram model is the first language-model baseline: it predicts the next character from the current character and is not yet a conversational assistant.
+The XOR network is a foundational learning experiment only. The current BPE language model is a small feed-forward context-window model: it concatenates embeddings for several previous tokens before next-token prediction. It is not yet a Transformer or conversational assistant.
 
 ## Phase 2 — Data pipeline
 
@@ -48,7 +48,7 @@ The XOR network is a foundational learning experiment only. The new character bi
 - Compare character and subword tokenization.
 - Add checkpoint resume including optimizer state.
 - Profile memory and speed on the actual target device.
-- Experiment with a small decoder-only Transformer only after the baseline is measured.
+- Add positional embeddings and self-attention, then build a small decoder-only Transformer only after this context-window baseline is measured.
 - Keep every architecture change testable and benchmarked.
 
 ## Phase 5 — Assistant capabilities
