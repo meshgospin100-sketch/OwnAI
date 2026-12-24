@@ -41,3 +41,38 @@ def test_bpe_rejects_invalid_token_ids():
     tokenizer = BPETokenizer.train("abcabc", vocab_size=8)
     with pytest.raises(ValueError, match="out of range"):
         tokenizer.decode([tokenizer.vocab_size])
+
+
+
+def test_bpe_heap_encoder_matches_sequential_merge_reference():
+    tokenizer = BPETokenizer.train(
+        "abababababab xyzxyzxyz hello hello hello",
+        vocab_size=32,
+        min_frequency=2,
+    )
+
+    def reference(text):
+        pieces = [
+            tokenizer.UNK if character not in tokenizer.token_to_id else character
+            for character in text
+        ]
+        for left, right in tokenizer.merges:
+            merged = left + right
+            updated = []
+            index = 0
+            while index < len(pieces):
+                if (
+                    index + 1 < len(pieces)
+                    and pieces[index] == left
+                    and pieces[index + 1] == right
+                ):
+                    updated.append(merged)
+                    index += 2
+                else:
+                    updated.append(pieces[index])
+                    index += 1
+            pieces = updated
+        return pieces
+
+    for sample in ("ababab", "xyzxyz", "hello hello", "unseen!", "aababbxyz"):
+        assert tokenizer.encode_tokens(sample) == reference(sample)
