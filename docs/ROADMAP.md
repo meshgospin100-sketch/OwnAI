@@ -9,20 +9,21 @@
 - [x] Keep the repository focused on AI model research.
 - [ ] Verify the cleaned repository and CI run.
 
-The first Java RNN prototype was removed from the active source tree with the Android app. Its earlier implementation remains available in Git history for reference; the active model will be implemented and tested in Python.
+The first Java RNN prototype was removed from the active source tree with the Android app. Its earlier implementation remains available in Git history for reference; the active model is being implemented and tested in Python.
 
 ## Phase 1 — A small model we own
 
 - [x] Implement a first neural network from randomly initialized weights.
 - [x] Implement its forward pass, sigmoid activation, binary cross-entropy loss, backpropagation, and SGD updates.
 - [x] Train and test the network on the XOR problem using only the Python standard library.
-- [ ] Define a reproducible character-level tokenizer.
-- [ ] Implement a tiny neural language model with randomly initialized weights.
-- [ ] Train on a small, documented text corpus.
+- [x] Define a deterministic character-level tokenizer with an unknown-character token.
+- [x] Implement a tiny embedding-based character bigram language model from random initialization.
+- [x] Implement softmax next-character prediction and manual SGD gradients.
+- [x] Add deterministic tests for tokenization, probability distributions, generation, validation, and loss reduction.
+- [ ] Train and evaluate on a larger, documented text corpus with separate held-out data.
 - [ ] Save and reload language-model checkpoints.
-- [ ] Add deterministic tests for language-model shapes, loss reduction, and checkpoint round-trips.
 
-The XOR network is a foundational learning experiment only. It is not the language model and cannot generate text.
+The XOR network is a foundational learning experiment only. The new character bigram model is the first language-model baseline: it predicts the next character from the current character and is not yet a conversational assistant.
 
 ## Phase 2 — Data pipeline
 
