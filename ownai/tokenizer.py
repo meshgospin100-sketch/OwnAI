@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import heapq
 import json
 from collections import Counter
 from collections.abc import Iterable, Sequence
@@ -134,25 +135,63 @@ class BPETokenizer:
         return len(self.tokens)
 
     def encode_tokens(self, text: str) -> list[str]:
-        unknown = [self.UNK if character not in self.token_to_id else character for character in text]
-        pieces = unknown
-        for left, right in self.merges:
-            merged = left + right
-            updated: list[str] = []
-            index = 0
-            while index < len(pieces):
-                if (
-                    index + 1 < len(pieces)
-                    and pieces[index] == left
-                    and pieces[index + 1] == right
-                ):
-                    updated.append(merged)
-                    index += 2
-                else:
-                    updated.append(pieces[index])
-                    index += 1
-            pieces = updated
-        return pieces
+        """Apply learned BPE merges in rank order using a linked-token heap.
+
+        The previous implementation rescanned the entire input once per merge.
+        This version schedules only adjacent pairs that can actually merge.
+        """
+        pieces = [
+            self.UNK if character not in self.token_to_id else character
+            for character in text
+        ]
+        if len(pieces) < 2 or not self.merges:
+            return pieces
+
+        ranks = {pair: rank for rank, pair in enumerate(self.merges)}
+        count = len(pieces)
+        previous = [index - 1 for index in range(count)]
+        following = [index + 1 for index in range(count)]
+        following[-1] = -1
+        alive = [True] * count
+        heap: list[tuple[int, int, int]] = []
+
+        def schedule(left_index: int) -> None:
+            if left_index < 0 or not alive[left_index]:
+                return
+            right_index = following[left_index]
+            if right_index < 0 or not alive[right_index]:
+                return
+            rank = ranks.get((pieces[left_index], pieces[right_index]))
+            if rank is not None:
+                heapq.heappush(heap, (rank, left_index, right_index))
+
+        for index in range(count - 1):
+            schedule(index)
+
+        while heap:
+            rank, left_index, right_index = heapq.heappop(heap)
+            if not alive[left_index] or not alive[right_index]:
+                continue
+            if following[left_index] != right_index:
+                continue
+            if ranks.get((pieces[left_index], pieces[right_index])) != rank:
+                continue
+
+            pieces[left_index] += pieces[right_index]
+            alive[right_index] = False
+            next_index = following[right_index]
+            following[left_index] = next_index
+            if next_index >= 0:
+                previous[next_index] = left_index
+            schedule(previous[left_index])
+            schedule(left_index)
+
+        result: list[str] = []
+        index = next((i for i, is_alive in enumerate(alive) if is_alive), -1)
+        while index >= 0:
+            result.append(pieces[index])
+            index = following[index]
+        return result
 
     def encode(self, text: str) -> list[int]:
         unknown_id = self.token_to_id[self.UNK]
